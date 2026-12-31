@@ -27,6 +27,8 @@ Creates a Jira issue. Converts plain text descriptions to Atlassian Document For
 | `labels` | `string[]` | no | Label strings |
 | `priority` | `string` | no | Priority name (e.g. `"High"`, `"Medium"`, `"Low"`) |
 
+**Output:** `id`, `key`, and a `url` that opens the issue in the Jira web UI (`https://<site>.atlassian.net/browse/<KEY>`).
+
 ### `list-issues`
 
 Searches for issues using JQL. Supports filtering by project, status, and assignee, or a raw JQL query.
@@ -52,4 +54,4 @@ Searches for issues using JQL. Supports filtering by project, status, and assign
 
 ## Tests
 
-`npm test` runs `scripts/jira-urls.test.mjs`, which checks that `list-issues` and `list-projects` return browsable site URLs.
+`npm test` runs `scripts/jira-urls.test.mjs`, which checks that `create-issue`, `list-issues` and `list-projects` return browsable site URLs.

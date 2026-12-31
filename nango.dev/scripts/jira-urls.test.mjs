@@ -2,6 +2,7 @@ import './ts-resolve.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+const { default: createIssue } = await import('../jira/actions/create-issue.ts');
 const { default: listIssues } = await import('../jira/actions/list-issues.ts');
 const { default: listProjects } = await import('../jira/actions/list-projects.ts');
 
@@ -10,8 +11,11 @@ const SITE_URL = 'https://acme.atlassian.net';
 
 // Minimal stand-in for the Nango action context: routes proxy calls by endpoint.
 function fakeNango(routes) {
+    const calls = [];
     return {
+        calls,
         proxy: async (config) => {
+            calls.push(config);
             const route = Object.entries(routes).find(([suffix]) => config.endpoint.endsWith(suffix));
             if (!route) {
                 throw new Error(`Unexpected proxy call: ${config.endpoint}`);
@@ -93,4 +97,20 @@ test('trailing slash on the site URL does not produce a double slash', async () 
     const result = await listProjects.exec(nango, {});
 
     assert.equal(result.projects[0].url, 'https://acme.atlassian.net/browse/KAN');
+});
+
+test('jira create-issue returns only a browsable URL and never retries the write', async () => {
+    const nango = fakeNango({
+        '/oauth/token/accessible-resources': accessibleResources,
+        '/rest/api/3/issue': {
+            id: '10001',
+            key: 'KAN-1',
+            self: `https://api.atlassian.com/ex/jira/${CLOUD_ID}/rest/api/3/issue/10001`,
+        },
+    });
+
+    const result = await createIssue.exec(nango, { project: 'KAN', summary: 'First', issueType: 'Task' });
+
+    assert.deepEqual(result, { id: '10001', key: 'KAN-1', url: 'https://acme.atlassian.net/browse/KAN-1' });
+    assert.equal(nango.calls.find((call) => call.method === 'POST').retries, 0);
 });
