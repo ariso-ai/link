@@ -1,6 +1,6 @@
 import { createAction } from 'nango';
 import * as z from 'zod';
-import { getCloudId } from '../helpers/get-cloud-id.js';
+import { getJiraSite } from '../helpers/get-jira-site.js';
 
 // --- Input schema ---
 const createIssueInputSchema = z.object({
@@ -17,7 +17,7 @@ const createIssueInputSchema = z.object({
 const createIssueOutputSchema = z.object({
     id: z.string(),
     key: z.string(),
-    self: z.string(),
+    url: z.string(),
 });
 
 // --- Jira API types ---
@@ -50,14 +50,14 @@ function toADF(text: string) {
 // --- Action ---
 const action = createAction({
     description: 'Create an issue in Jira',
-    version: '1.0.0',
+    version: '2.0.0',
     endpoint: { method: 'POST', path: '/jira/issues', group: 'Issues' },
     scopes: ['write:jira-work'],
     input: createIssueInputSchema,
     output: createIssueOutputSchema,
 
     exec: async (nango, input) => {
-        const cloudId = await getCloudId(nango);
+        const { cloudId, siteUrl } = await getJiraSite(nango);
 
         // Build the fields object in the format Jira API v3 expects
         const fields: Record<string, unknown> = {
@@ -90,10 +90,13 @@ const action = createAction({
                 'X-Atlassian-Token': 'no-check',
             },
             data: { fields },
-            retries: 3,
+            // A retry after a lost response would create a duplicate issue.
+            retries: 0,
         });
 
-        return response.data;
+        // Leave out Jira's `self`: it is an API URL that does not open in a browser.
+        const { id, key } = response.data;
+        return { id, key, url: `${siteUrl}/browse/${key}` };
     },
 });
 
